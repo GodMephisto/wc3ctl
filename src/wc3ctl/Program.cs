@@ -5041,9 +5041,9 @@ void FinishEdit(bool json, string? outOpt, string map, MapDocument doc, bool ok,
         { mapArg, fePairsArg, setOut };
         fileSetMany.SetHandler(ctx => RunSafely(() =>
         {
-            var p = ctx.ParseResult;
-            string map = p.GetValueForArgument(mapArg);
-            string pairsPath = p.GetValueForArgument(fePairsArg);
+            var parseResult = ctx.ParseResult;
+            string map = parseResult.GetValueForArgument(mapArg);
+            string pairsPath = parseResult.GetValueForArgument(fePairsArg);
             var doc = MapDocument.Load(map);
             int replaced = 0;
             int added = 0;
@@ -5062,11 +5062,11 @@ void FinishEdit(bool json, string? outOpt, string map, MapDocument doc, bool ok,
 
                 string name = parts[0].Trim();
                 string from = parts[1].Trim();
-                var r = FileEditCommand.AddOrReplace(doc, name, File.ReadAllBytes(from));
-                if (r.Replaced) replaced++; else added++;
+                var edit = FileEditCommand.AddOrReplace(doc, name, File.ReadAllBytes(from));
+                if (edit.Replaced) replaced++; else added++;
             }
 
-            FinishEdit(p.GetValueForOption(jsonOption), p.GetValueForOption(setOut), map, doc,
+            FinishEdit(parseResult.GetValueForOption(jsonOption), parseResult.GetValueForOption(setOut), map, doc,
                 true, $"replaced {replaced}, added {added}, skipped {skipped}");
         }));
 
