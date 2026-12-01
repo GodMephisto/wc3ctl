@@ -5034,11 +5034,48 @@ void FinishEdit(bool json, string? outOpt, string map, MapDocument doc, bool ok,
                 true, $"{(r.Replaced ? "replaced" : "added")} {r.Name}, {r.SizeBytes} bytes");
         }));
 
+        var fePairsArg = new Argument<string>("pairs",
+            "TSV file of <internal path><TAB><disk file>, one pair per line; blank lines and lines starting with # are skipped.");
+        var fileSetMany = new Command("set-many",
+            "Write many disk files into the map in one pass, saving the edited map once.")
+        { mapArg, fePairsArg, setOut };
+        fileSetMany.SetHandler(ctx => RunSafely(() =>
+        {
+            var p = ctx.ParseResult;
+            string map = p.GetValueForArgument(mapArg);
+            string pairsPath = p.GetValueForArgument(fePairsArg);
+            var doc = MapDocument.Load(map);
+            int replaced = 0;
+            int added = 0;
+            int skipped = 0;
+            foreach (var line in File.ReadAllLines(pairsPath))
+            {
+                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                var parts = line.Split('\t');
+                if (parts.Length < 2)
+                    throw new ArgumentException($"line does not hold a name and a file: {line}");
+
+                string name = parts[0].Trim();
+                string from = parts[1].Trim();
+                var r = FileEditCommand.AddOrReplace(doc, name, File.ReadAllBytes(from));
+                if (r.Replaced) replaced++; else added++;
+            }
+
+            FinishEdit(p.GetValueForOption(jsonOption), p.GetValueForOption(setOut), map, doc,
+                true, $"replaced {replaced}, added {added}, skipped {skipped}");
+        }));
+
         var file = new Command("file",
             "Internal archive files, list, get-text, set (raw byte replace from disk).");
         file.AddCommand(fileList);
         file.AddCommand(fileGetText);
         file.AddCommand(fileSet);
+        file.AddCommand(fileSetMany);
 
         // ---- repair, reusable fixups for generated/byproduct maps ----
         var repair = new Command("repair", "Repair generated/byproduct map issues and save the edited copy.");
