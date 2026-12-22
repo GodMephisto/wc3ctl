@@ -8,6 +8,9 @@ namespace Wc3.Commands;
 /// an existing entry's payload was superseded, false when a new entry was added.
 /// <see cref="SizeBytes"/> is the size of the payload now pending for the next Save.</summary>
 public sealed record FileEditResult(string Name, bool Replaced, int SizeBytes);
+/// <summary>Outcome of a bulk set-many pass. Replaced and Added count the pairs that landed,
+/// Skipped counts the blank and comment lines left out.</summary>
+public sealed record SetManyResult(int Replaced, int Added, int Skipped);
 
 /// <summary>Current state of one archive entry. <see cref="SizeBytes"/> reflects the pending
 /// in-memory replacement when one exists (<c>OverrideBytes</c>), never the stale original.
@@ -121,6 +124,46 @@ public static class FileEditCommand
     {
         ArgumentNullException.ThrowIfNull(text);
         return AddOrReplace(doc, name, (encoding ?? Utf8NoBom).GetBytes(text));
+    }
+
+    /// <summary>
+    /// Applies a pair list of name and disk file, one pair per line separated by a tab, to one
+    /// document. Blank lines and lines starting with # are skipped and counted. Every line is parsed
+    /// and every source file read before the first pair lands, so a malformed line or a missing
+    /// source file throws with the document still as it was and nothing written to disk. The caller
+    /// saves the document once afterwards.
+    /// </summary>
+    public static SetManyResult ApplyPairs(MapDocument doc, IEnumerable<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        ArgumentNullException.ThrowIfNull(lines);
+        var pending = new List<(string Name, byte[] Bytes)>();
+        int skipped = 0;
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#", StringComparison.Ordinal))
+            {
+                skipped++;
+                continue;
+            }
+
+            var parts = line.Split('	');
+            if (parts.Length < 2)
+                throw new ArgumentException($"line does not hold a name and a file: {line}");
+
+            pending.Add((parts[0].Trim(), File.ReadAllBytes(parts[1].Trim())));
+        }
+
+        int replaced = 0;
+        int added = 0;
+        foreach (var (name, bytes) in pending)
+        {
+            var edit = AddOrReplace(doc, name, bytes);
+            if (edit.Replaced) replaced++;
+            else added++;
+        }
+
+        return new SetManyResult(replaced, added, skipped);
     }
 
     private static MapFileEntry RequireEntry(MapDocument doc, string name) =>

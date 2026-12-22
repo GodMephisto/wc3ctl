@@ -385,6 +385,8 @@ public class CliMcpParityTests
         // Both sides of that pair move opaque bytes between the filesystem and an archive, a
         // local file operation rather than map semantics an agent would reason about.
         "file set",
+        // The bulk form of file set. The same local byte movement, so the same reasoning applies.
+        "file set-many",
         // Container-level archive inspection. These read MPQ internals (storage flags, hash slot
         // classification) to explain why a map that looks correct behaves wrongly. Diagnostics for
         // whoever is debugging the toolchain, not map semantics an agent acts on.

@@ -5034,11 +5034,28 @@ void FinishEdit(bool json, string? outOpt, string map, MapDocument doc, bool ok,
                 true, $"{(r.Replaced ? "replaced" : "added")} {r.Name}, {r.SizeBytes} bytes");
         }));
 
+        var fePairsArg = new Argument<string>("pairs",
+            "TSV file of <internal path><TAB><disk file>, one pair per line; blank lines and lines starting with # are skipped.");
+        var fileSetMany = new Command("set-many",
+            "Write many disk files into the map in one pass, saving the edited map once.")
+        { mapArg, fePairsArg, setOut };
+        fileSetMany.SetHandler(ctx => RunSafely(() =>
+        {
+            var parseResult = ctx.ParseResult;
+            string map = parseResult.GetValueForArgument(mapArg);
+            string pairsPath = parseResult.GetValueForArgument(fePairsArg);
+            var doc = MapDocument.Load(map);
+            var counts = FileEditCommand.ApplyPairs(doc, File.ReadAllLines(pairsPath));
+            FinishEdit(parseResult.GetValueForOption(jsonOption), parseResult.GetValueForOption(setOut), map, doc,
+                true, $"replaced {counts.Replaced}, added {counts.Added}, skipped {counts.Skipped}");
+        }));
+
         var file = new Command("file",
-            "Internal archive files, list, get-text, set (raw byte replace from disk).");
+            "Internal archive files, list, get-text, set and set-many (raw byte replace from disk).");
         file.AddCommand(fileList);
         file.AddCommand(fileGetText);
         file.AddCommand(fileSet);
+        file.AddCommand(fileSetMany);
 
         // ---- repair, reusable fixups for generated/byproduct maps ----
         var repair = new Command("repair", "Repair generated/byproduct map issues and save the edited copy.");
