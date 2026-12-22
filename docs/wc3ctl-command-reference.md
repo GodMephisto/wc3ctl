@@ -2,7 +2,7 @@
 
 Generated from the live command tree by `wc3ctl docs cli`. Do not edit by hand. Regenerate with `wc3ctl docs cli --force`, and the CI guard fails when this file is stale.
 
-The tree holds 70 top level verb(s) and 363 command path(s) in total.
+The tree holds 70 top level verb(s) and 364 command path(s) in total.
 
 ## Global options
 
@@ -1571,7 +1571,7 @@ Options
 
 ## file
 
-Internal archive files, list, get-text, set (raw byte replace from disk).
+Internal archive files, list, get-text, set and set-many (raw byte replace from disk).
 
 Usage
 
@@ -1584,6 +1584,7 @@ Subcommands
 - `list`. List archive entries with their CURRENT size, reflecting pending replacements.
 - `get-text`. Print an internal file decoded as UTF-8, with any leading BOM stripped.
 - `set`. Write a disk file into the map, replacing that entry or adding it, and save the edited map.
+- `set-many`. Write many disk files into the map in one pass, saving the edited map once.
 
 ### file list
 
@@ -1633,6 +1634,25 @@ Arguments
 Options
 
 - `--from <from>`. Disk file whose exact bytes become the new payload (or give it as the third argument).
+- `-o, --out <out>`. Output map path. Default: '<map>.edited.<ext>' next to the input - the original is never overwritten.
+
+### file set-many
+
+Write many disk files into the map in one pass, saving the edited map once.
+
+Usage
+
+```
+wc3ctl file set-many <map> <pairs> [options]
+```
+
+Arguments
+
+- `<map>` (required). Path to a .w3x/.w3m map.
+- `<pairs>` (required). TSV file of <internal path><TAB><disk file>, one pair per line; blank lines and lines starting with # are skipped.
+
+Options
+
 - `-o, --out <out>`. Output map path. Default: '<map>.edited.<ext>' next to the input - the original is never overwritten.
 
 ## leak

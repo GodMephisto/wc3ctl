@@ -5045,33 +5045,13 @@ void FinishEdit(bool json, string? outOpt, string map, MapDocument doc, bool ok,
             string map = parseResult.GetValueForArgument(mapArg);
             string pairsPath = parseResult.GetValueForArgument(fePairsArg);
             var doc = MapDocument.Load(map);
-            int replaced = 0;
-            int added = 0;
-            int skipped = 0;
-            foreach (var line in File.ReadAllLines(pairsPath))
-            {
-                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#", StringComparison.Ordinal))
-                {
-                    skipped++;
-                    continue;
-                }
-
-                var parts = line.Split('\t');
-                if (parts.Length < 2)
-                    throw new ArgumentException($"line does not hold a name and a file: {line}");
-
-                string name = parts[0].Trim();
-                string from = parts[1].Trim();
-                var edit = FileEditCommand.AddOrReplace(doc, name, File.ReadAllBytes(from));
-                if (edit.Replaced) replaced++; else added++;
-            }
-
+            var counts = FileEditCommand.ApplyPairs(doc, File.ReadAllLines(pairsPath));
             FinishEdit(parseResult.GetValueForOption(jsonOption), parseResult.GetValueForOption(setOut), map, doc,
-                true, $"replaced {replaced}, added {added}, skipped {skipped}");
+                true, $"replaced {counts.Replaced}, added {counts.Added}, skipped {counts.Skipped}");
         }));
 
         var file = new Command("file",
-            "Internal archive files, list, get-text, set (raw byte replace from disk).");
+            "Internal archive files, list, get-text, set and set-many (raw byte replace from disk).");
         file.AddCommand(fileList);
         file.AddCommand(fileGetText);
         file.AddCommand(fileSet);

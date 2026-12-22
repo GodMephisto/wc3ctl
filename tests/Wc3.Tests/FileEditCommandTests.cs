@@ -191,4 +191,87 @@ public class FileEditCommandTests
 
         Assert.Equal((byte)ScriptText[0], FileEditCommand.ReadBytes(doc, ScriptName)[0]);
     }
+
+    // ---------- ApplyPairs, the file set-many pass ----------
+
+    private static string TempDir()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "wc3-set-many-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    [Fact]
+    public void ApplyPairs_ReplacesAndAddsInOnePass_AndSurvivesOneSaveAndReload()
+    {
+        var dir = TempDir();
+        try
+        {
+            var scriptPath = Path.Combine(dir, "script.j");
+            var importedPath = Path.Combine(dir, "note.bin");
+            File.WriteAllBytes(scriptPath, Encoding.ASCII.GetBytes("call ReplacedBody()"));
+            File.WriteAllBytes(importedPath, new byte[] { 7, 8, 9 });
+            var pairs = new[]
+            {
+                "# pairs for one pass",
+                "",
+                $"{ScriptName}\t{scriptPath}",
+                $"{ImportName}\t{importedPath}",
+            };
+            var doc = LoadSynthetic();
+
+            var counts = FileEditCommand.ApplyPairs(doc, pairs);
+
+            Assert.Equal(1, counts.Replaced);
+            Assert.Equal(1, counts.Added);
+            Assert.Equal(2, counts.Skipped);
+            Assert.Equal("call ReplacedBody()", FileEditCommand.ReadText(doc, ScriptName));
+            var reloaded = MapDocument.Load(doc.SaveToBytes());
+            Assert.Equal("call ReplacedBody()", FileEditCommand.ReadText(reloaded, ScriptName));
+            Assert.Equal(new byte[] { 7, 8, 9 }, FileEditCommand.ReadBytes(reloaded, ImportName));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ApplyPairs_MalformedLine_Throws_AndNoPairLands()
+    {
+        var dir = TempDir();
+        try
+        {
+            var scriptPath = Path.Combine(dir, "script.j");
+            File.WriteAllBytes(scriptPath, Encoding.ASCII.GetBytes("call ReplacedBody()"));
+            var doc = LoadSynthetic();
+            var pairs = new[] { $"{ScriptName}\t{scriptPath}", "a-line-without-a-tab" };
+
+            Assert.Throws<ArgumentException>(() => FileEditCommand.ApplyPairs(doc, pairs));
+
+            Assert.Equal(ScriptText, FileEditCommand.ReadText(doc, ScriptName));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ApplyPairs_MissingSourceFile_Throws_AndNoPairLands()
+    {
+        var dir = TempDir();
+        try
+        {
+            var scriptPath = Path.Combine(dir, "script.j");
+            File.WriteAllBytes(scriptPath, Encoding.ASCII.GetBytes("call ReplacedBody()"));
+            var doc = LoadSynthetic();
+            var pairs = new[]
+            {
+                $"{ScriptName}\t{scriptPath}",
+                $"{ImportName}\t{Path.Combine(dir, "absent.bin")}",
+            };
+
+            Assert.Throws<FileNotFoundException>(() => FileEditCommand.ApplyPairs(doc, pairs));
+
+            Assert.Equal(ScriptText, FileEditCommand.ReadText(doc, ScriptName));
+            Assert.DoesNotContain(FileEditCommand.ListFiles(doc), f => f.Name == ImportName);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
 }
